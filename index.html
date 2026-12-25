@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>燕园岩芯 · 交互地层图</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  :root{
+    --paper:#F3ECDD; --paper2:#E9DFCB; --ink:#1E2A30; --ink2:#56676B;
+    --blue:#2B4D6C; --blue2:#6E8799; --red:#A43E30; --gold:#B7894A;
+    --green:#5E7D5A; --rust:#B76A52; --slate:#7F97A0; --ochre:#C89A76;
+    --line:rgba(30,42,48,.18);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Noto Serif SC","Songti SC","SimSun",serif;}
+  body{overflow:hidden}
+  .sans{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}
+  .fr{font-family:Georgia,"Times New Roman",serif;font-style:italic}
+  header{height:82px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;border-bottom:1px solid var(--line);background:var(--paper);position:relative;z-index:20}
+  .brand h1{font-size:24px;letter-spacing:5px;margin:0 0 2px;font-weight:700}
+  .brand .sub{font-size:11px;letter-spacing:2.4px;color:var(--ink2)}
+  .headMeta{text-align:right;font-size:10px;letter-spacing:2px;color:var(--ink2);line-height:1.8}
+  .headMeta b{color:var(--ink);font-weight:600}
+  .aboutBtn{margin-top:6px;border:1px solid var(--line);background:transparent;color:var(--ink);
+    font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:10px;letter-spacing:1.2px;
+    padding:5px 9px;cursor:pointer}
+  .aboutBtn:hover{background:rgba(255,255,255,.45);border-color:var(--blue)}
+  .aboutBtn + .aboutBtn{margin-left:6px}
+  .cultureItem{padding:7px 0;border-bottom:1px dotted rgba(30,42,48,.18);cursor:pointer;font-size:12px;line-height:1.55}
+  .cultureItem:hover{color:var(--red)}
+  .cultureItem b{font-family:Georgia,serif;font-size:11px;color:var(--ink2);margin-right:7px}
+  .cultureItem em{font-style:normal;color:var(--ink2);font-size:10.5px;margin-left:6px}
+  main{position:relative;height:calc(100vh - 82px - 126px);display:flex;min-height:420px}
+  #map{flex:1;min-width:0;background:#E6DCC8}
+  #map::after{content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 70px rgba(30,42,48,.12);z-index:400}
+  .osmBase{filter:saturate(.58) sepia(.10) contrast(.96) brightness(1.02)}
+  aside{width:390px;flex:none;background:var(--paper);border-left:1px solid var(--line);
+    padding:18px 18px 12px;display:flex;flex-direction:column;position:relative;z-index:10}
+  .panelHead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+  .panelHead h2{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:13px;
+    letter-spacing:3px;margin:0;font-weight:600;color:var(--ink2)}
+  .panelHead span{font-size:10px;color:var(--ink2);letter-spacing:1px}
+  .surfaceLabel{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:9px;
+    letter-spacing:2.2px;color:var(--red);margin:2px 0 5px}
+  .surface{display:flex;gap:8px;margin:4px 0 12px}
+  .actChip{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.28);
+    padding:8px 9px;cursor:pointer;opacity:.35;transition:.25s;min-height:52px}
+  .actChip.on{opacity:1;border-color:var(--red);background:rgba(164,62,48,.06)}
+  .actChip .k{font-size:9px;letter-spacing:1.6px;color:var(--ink2)}
+  .actChip .t{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:12px;
+    font-weight:600;margin-top:3px}
+  .actChip .d{font-size:10px;color:var(--ink2);margin-top:1px}
+  .diploChip{display:flex;align-items:center;gap:9px;border:1px solid var(--line);
+    background:rgba(255,255,255,.22);padding:7px 9px;cursor:pointer;margin:-4px 0 9px;
+    font-size:11px;color:var(--ink);line-height:1.35;opacity:.4;transition:.25s}
+  .diploChip.on{opacity:1;border-color:#2F6F6A;background:rgba(47,111,106,.07)}
+  .diploChip .date{font-family:Georgia,serif;font-size:10px;color:#2F6F6A;flex:none}
+  .related{border-top:1px solid var(--line);padding-top:5px;margin-bottom:5px}
+  .relHead{font-size:8px;letter-spacing:2px;color:var(--ink2);margin-bottom:2px}
+  .relRow{font-size:9.5px;line-height:1.35;color:var(--ink);padding:2px 0;cursor:pointer;
+    border-bottom:1px dotted rgba(30,42,48,.12)}
+  .relRow:hover{color:var(--red)}
+  .relRow span{color:var(--ink2);font-family:Georgia,serif;font-size:9px;margin-right:5px}
+  #stack{flex:1;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    padding:4px 0;min-height:0}
+  #stack::-webkit-scrollbar{width:5px}
+  #stack::-webkit-scrollbar-thumb{background:rgba(30,42,48,.2)}
+  .layerRow{display:flex;gap:10px;align-items:stretch;padding:4px 6px;cursor:pointer;
+    opacity:.26;transition:opacity .25s, background .25s;border-left:5px solid var(--c,transparent);
+    background:linear-gradient(90deg,color-mix(in srgb,var(--c,transparent) 8%,transparent),transparent)}
+  .layerRow.active{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--c,transparent) 16%,transparent),transparent)}
+  .layerRow:hover{background:rgba(255,255,255,.42)}
+  .layerRow .swatch{width:5px;flex:none;border-radius:2px;margin:2px 0}
+  .layerRow .body{flex:1;min-width:0}
+  .layerRow .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .layerRow .date{font-family:Georgia,serif;font-size:11px;letter-spacing:.4px;color:var(--ink2)}
+  .layerRow .range{font-size:9px;color:var(--ink2);letter-spacing:.5px}
+  .layerRow .name{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:13px;
+    font-weight:600;margin-top:0;line-height:1.28}
+  .layerRow .meta{font-size:9px;color:var(--ink2);margin-top:0;letter-spacing:.3px}
+  .layerRow .sites{font-family:Georgia,serif;font-size:10px;color:var(--ink2);letter-spacing:1px}
+  .panelNote{font-size:10px;color:var(--ink2);line-height:1.7;padding-top:9px;letter-spacing:.3px}
+  footer{height:126px;background:var(--paper);border-top:1px solid var(--line);
+    padding:12px 26px 10px;position:relative;z-index:30}
+  .timeTop{display:flex;align-items:center;gap:16px;height:46px}
+  .yearBox{width:112px;flex:none}
+  .yearBox #yearLabel{font-family:Georgia,serif;font-size:30px;letter-spacing:1px;line-height:1}
+  .yearBox .cap{font-size:9px;letter-spacing:2px;color:var(--ink2);margin-top:3px}
+  .playBtn,.resetBtn{width:38px;height:38px;border:1px solid var(--line);background:transparent;
+    color:var(--ink);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+  .playBtn:hover,.resetBtn:hover{background:rgba(255,255,255,.4)}
+  .sliderWrap{flex:1;position:relative;padding:12px 6px 0}
+  #slider{width:100%;height:22px;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;position:relative;z-index:2}
+  #slider::-webkit-slider-runnable-track{height:2px;background:var(--ink);opacity:.55}
+  #slider::-moz-range-track{height:2px;background:var(--ink);opacity:.55}
+  #slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:var(--red);border:3px solid var(--paper);box-shadow:0 0 0 1px var(--red);margin-top:-8px}
+  #slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--red);
+    border:3px solid var(--paper);box-shadow:0 0 0 1px var(--red)}
+  .ticks{position:absolute;left:6px;right:6px;top:34px;height:34px;pointer-events:none}
+  .tick{position:absolute;transform:translateX(-50%);text-align:center;font-size:9px;color:var(--ink2)}
+  .tick i{display:block;width:1px;height:7px;background:var(--ink2);opacity:.35;margin:0 auto 3px}
+  .tick b{font-weight:400;letter-spacing:.3px;white-space:nowrap}
+  .tick.event i{height:11px;opacity:.55}
+  .statusLine{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--ink2);letter-spacing:.4px}
+  .leaflet-container{background:#E6DCC8;font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}
+  .leaflet-control-attribution{font-size:9px!important;background:rgba(243,236,221,.8)!important;color:#56676B!important}
+  .leaflet-control-attribution a{color:#2B4D6C!important}
+  .leaflet-control-zoom a{color:#1E2A30!important;background:#F3ECDD!important;border-color:rgba(30,42,48,.2)!important}
+  .sitePin{width:22px;height:22px;border-radius:50%;background:#F3ECDD;border:1.5px solid #2B4D6C;
+    color:#2B4D6C;font-family:Georgia,serif;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 1px 4px rgba(30,42,48,.2)}
+  .activityPin{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:12px;font-weight:700;color:#F3ECDD;
+    box-shadow:0 2px 8px rgba(30,42,48,.28);border:2px solid #F3ECDD}
+  .activityPin.amb{background:#A43E30}
+  .activityPin.lit{background:#B7894A}
+  .activityPin.diplo{background:#2F6F6A}
+  .eventPin{background:transparent;border:0}
+  .eventPin span{display:inline-block;background:#F3ECDD;border:1px solid #A43E30;color:#A43E30;
+    font-family:Georgia,serif;font-size:9px;padding:2px 4px;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .leaflet-popup-content-wrapper{background:#F3ECDD;color:#1E2A30;border-radius:0;
+    box-shadow:0 5px 18px rgba(30,42,48,.22);border:1px solid rgba(30,42,48,.25)}
+  .leaflet-popup-tip{background:#F3ECDD}
+  .leaflet-popup-content{margin:12px 14px;font-family:"Noto Serif SC","Songti SC",serif;font-size:12px;line-height:1.65}
+  .popup-k{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:9px;letter-spacing:2px;color:#56676B}
+  .popup-t{font-size:16px;font-weight:700;margin:3px 0 4px;letter-spacing:.5px}
+  .popup-fr{font-family:Georgia,serif;font-style:italic;color:#56676B;font-size:11px;margin-bottom:5px}
+  .popup-d{color:#1E2A30}
+  .mapLabel{position:absolute;left:22px;top:18px;z-index:500;pointer-events:none;
+    background:rgba(243,236,221,.86);border-left:3px solid var(--red);padding:9px 12px}
+  .mapLabel .a{font-size:10px;letter-spacing:2.2px;color:var(--ink2)}
+  .mapLabel .b{font-size:15px;font-weight:600;margin-top:2px}
+  .mapHint{position:absolute;left:22px;bottom:18px;z-index:500;pointer-events:none;
+    background:rgba(243,236,221,.86);padding:7px 10px;font-size:10px;color:var(--ink2);letter-spacing:.4px}
+  .modal{position:fixed;inset:0;background:rgba(30,42,48,.45);z-index:1000;display:none;
+    align-items:center;justify-content:center;padding:24px}
+  .modal.open{display:flex}
+  .modalCard{background:var(--paper);max-width:760px;max-height:86vh;overflow:auto;
+    padding:26px 30px 24px;border:1px solid rgba(30,42,48,.35);box-shadow:0 18px 60px rgba(0,0,0,.28);position:relative}
+  .modalCard h3{font-size:20px;letter-spacing:2px;margin:0 0 3px}
+  .modalCard .frline{font-size:11px;color:var(--ink2);margin-bottom:14px}
+  .modalCard p{font-size:12.5px;line-height:1.75;margin:0 0 8px;text-align:justify}
+  .modalCard b{color:var(--red)}
+  .modalCard .q{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);
+    font-size:13px;color:var(--red);font-weight:600}
+  .modalClose{position:absolute;right:16px;top:12px;border:0;background:transparent;
+    font-size:22px;color:var(--ink2);cursor:pointer;line-height:1}
+  @media (max-width:900px){
+    aside{display:none}
+    main{height:calc(100vh - 82px - 126px)}
+    .brand h1{font-size:19px;letter-spacing:3px}
+    .headMeta{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>燕园岩芯</h1>
+    <div class="sub">CAROTTE DE YANYUAN · CARTE INTERACTIVE</div>
+  </div>
+  <div class="headMeta">
+    <b>1700—2026</b>　·　8 STRATES　·　12 SITES<br>
+    拖动时间轴，观察地层叠加 / glisser pour empiler<br>
+    <button class="aboutBtn" id="cultureBtn">文化扩散 / CULTURE</button>
+    <button class="aboutBtn" id="aboutBtn">研究意义 / À PROPOS</button>
+  </div>
+</header>
+
+<main>
+  <div id="map">
+    <div class="mapLabel">
+      <div class="a">PLAN RÉEL / 真实校园底图</div>
+      <div class="b" id="mapLayerTitle">地表活动 / 2026</div>
+    </div>
+    <div class="mapHint">滚动缩放 · 点击站点看说明 · 地层为概念叠加</div>
+  </div>
+  <aside>
+    <div class="panelHead">
+      <h2>STRATES / 地层</h2>
+      <span>点击一行定位</span>
+    </div>
+    <div class="surfaceLabel">SURFACE / 最上层活动</div>
+    <div class="surface">
+      <div class="actChip" id="chipAmb" data-year="2023">
+        <div class="k">AMBASSADEUR / 大使</div>
+        <div class="t">大使进校园</div>
+        <div class="d">2023 · 罗梁 @ 临湖轩</div>
+      </div>
+      <div class="actChip" id="chipLit" data-year="2026">
+        <div class="k">LITTÉRATURE / 文学</div>
+        <div class="t">文学大家进校园</div>
+        <div class="d">2026 · 勒克莱齐奥 / 苏菲·玛索</div>
+      </div>
+    </div>
+    <div class="diploChip" id="chipDiplo">
+      <span class="date">2026.11.27</span>
+      <span>突尼斯 × 法国驻华大使 @ 外院新楼</span>
+    </div>
+    <div class="related" id="related">
+      <div class="relHead">RELATED / 同类活动</div>
+    </div>
+    <div id="stack"></div>
+    <div class="panelNote">
+      地图＝当前切片；右侧＝累积岩芯（↑2026 / ↓1700）。<br>
+      厚层＝建筑与物，细线＝校园法语事件。<br>
+      1920 中法大学、1964 中法建交只作为外部背景，不占层位。<br>
+      A 外文楼 · C 赛克勒 · M 蔡元培像 · D 临湖轩<br>
+      J 静园三院 · L 图书馆南配楼 · H 百周年讲堂 · B 浴室梧桐<br>
+      F 图书馆前草坪／法语角 · N 新太阳李莹厅 · S 外院新楼<br>
+      R 法国文化研究中心（研究机构，不另设地层）<br>
+      使＝大使　文＝文学　双＝双边外交<br>
+      站点为近似定位；底图 © OpenStreetMap contributors。
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div class="timeTop">
+    <div class="yearBox">
+      <div id="yearLabel">2026</div>
+      <div class="cap">ANNÉE / 年份</div>
+    </div>
+    <button class="playBtn" id="play" title="播放">▶</button>
+    <div class="sliderWrap">
+      <input id="slider" type="range" min="1700" max="2026" step="1" value="2026">
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <button class="resetBtn" id="reset" title="回到 1700">↺</button>
+  </div>
+  <div class="statusLine">
+    <span id="status">全部地层已叠加</span>
+    <span>BASE :OpenStreetMap · CONCEPT : 燕园岩芯</span>
+  </div>
+</footer>
+
+<div class="modal" id="cultureModal">
+  <div class="modalCard">
+    <button class="modalClose" id="closeCulture">×</button>
+    <h3>法国文化在燕园的扩散</h3>
+    <div class="frline">DIFFUSION CULTURELLE · PREMIERS LIEUX</div>
+    <p>从 1920 年代的法语戏剧课程，到 1990 年代的法语角、2005 年法国文化节、2018 年法语文化日、2024 年《卡门》，再到 2026 年的法语戏剧影像与法语音乐剧——法国文化不是抽象地“存在于”北大，而是通过一个个具体地点、一次次第一次发生的事件扩散开来。</p>
+    <div id="cultureList"></div>
+    <div class="q">第一次发生的地方，就是文化开始沉积的地方。</div>
+  </div>
+</div>
+
+<div class="modal" id="aboutModal">
+  <div class="modalCard">
+    <button class="modalClose" id="closeAbout">×</button>
+    <h3>为什么画这张地图</h3>
+    <div class="frline">POURQUOI CETTE CARTE · NOTE DE RECHERCHE</div>
+    <p>这张地图想做的，不是把“法国元素”一个个贴到校园上，而是用一条线把它们串起来：从外文楼、法国文化研究中心和法语角出发，经过中法大学、1950 年并入与法语系，进入图书馆、讲堂、新太阳里的文化扩散，最后落到临湖轩和外院新楼的外事接待。语言先让人进入，制度把它固定下来，文化让它扩散，外交再把它带回人与人之间的对话。地点因此不是孤立的点，而是一条从课堂到会客厅的路径。</p>
+    <p>这条路径也让“法国国家性”变得具体。这里说的不是抽象的国民性，而是法国把语言、文化与国家制度绑在一起的方式：法语作为共和国语言和法语圈的基础，文化作为国家外交的延伸，高等教育与外交传统又为这种延伸提供制度支撑。于是，外文楼不只是教学楼，中法大学不只是一段校史，讲堂里的《卡门》和《伪君子》也不只是演出；它们共同构成法国在北大“被学习、被演出、被接待、被再解释”的方式。</p>
+    <p>对北大区域国别研究来说，这种画法的价值在于把语言能力、档案、活动、人物和空间放到同一张图上，让国别研究不只停留在宏观政策或文本分析，也能回到校园日常里那些具体发生的第一次：第一次法语角、第一次法国文化节、第一次法语戏剧课程、第一次大使来访。这样的“校园国别档案”也可以复制到其他语种和国家，成为北大自己的比较材料。</p>
+    <p>作为法语语言文学专业的学生，我把语言能力转化为对地名、事件、人物与物的观察；每个站点都可以回到公开资料核对。地图不追求完整，而追求可复核；地层是概念叠加，站点是近似定位。它是一份可以继续修改的研究笔记。</p>
+    <div class="q">法语不是贴在校园上的标签，而是一条从语音到国家、从课堂到会客厅的线索。</div>
+  </div>
+</div>
+
+<script src="leaflet.js"></script>
+<script>
+const SITES = {
+  A:{name:'外文楼 / 民主楼', fr:'Langues étrangères', lat:39.993964, lon:116.300057, letter:'A',
+     desc:'外国语学院与法语系所在。1919 年北大设法文科；1950 年中法大学文学院与法语系并入北大。'},
+  C:{name:'赛克勒博物馆', fr:'Musée Sackler', lat:39.994498, lon:116.299896, letter:'C',
+     desc:'1992 年建成、1993 年开馆。2018 年“中法大学与北大”展在此举行。'},
+  D:{name:'临湖轩', fr:'Linhu Xuan', lat:39.992328, lon:116.302729, letter:'D',
+     desc:'原燕大/北大校长住所，现为贵宾接待室。2023 年法国驻华大使罗梁在此会谈。'},
+  M:{name:'蔡元培像', fr:'Statue de Cai Yuanpei', lat:39.993216, lon:116.301484, letter:'M',
+     desc:'1982 年铸建。蔡元培是北京中法大学首任校长，也是留法勤工俭学运动的关键推动者。'},
+  J:{name:'静园三院 / 燕京学堂', fr:'Académie Yenching', lat:39.990265, lon:116.301398, letter:'J',
+     desc:'燕京学堂所在地。2026 年苏菲·玛索、勒克莱齐奥先后到访。'},
+  L:{name:'图书馆南配楼', fr:'Annexe sud de la bibliothèque', lat:39.989977, lon:116.303759, letter:'L',
+     desc:'2005 年首届北京大学法国文化节在此开幕。'},
+  H:{name:'百周年纪念讲堂', fr:'Hall du Centenaire', lat:39.98895, lon:116.304456, letter:'H',
+     desc:'2024 年中法建交 60 周年：歌剧《卡门》、法国电影周等在此举行。'},
+  B:{name:'浴室梧桐', fr:'Le platane du bain', lat:39.986854, lon:116.302686, letter:'B',
+     desc:'浴室南面的英国梧桐（二球悬铃木），常被误叫“法国梧桐”。年代待考，作为地表散落物。'},
+  F:{name:'图书馆前草坪 / 法语角', fr:'La pelouse devant la bibliothèque', lat:39.99045, lon:116.30320, letter:'F',
+     desc:'北大法语角由 90 级法语专业学生创立，最初在图书馆门前草坪；后迁至外文楼、静园草坪、静园一号院。'},
+  N:{name:'新太阳李莹厅', fr:'Salle Li Ying, New Sun', lat:39.98790, lon:116.30470, letter:'N',
+     desc:'法语音乐剧《星幻》（Starmania）等校园法语演出在此举行；具体场地以演出公告为准。'},
+  S:{name:'外院新楼', fr:'Nouveau bâtiment des langues', lat:39.99647, lon:116.30794, letter:'S',
+     desc:'外国语学院新楼，位于成府园，毗邻李兆基人文学苑与经济学院。2026.11.27 突尼斯与法国驻华大使到访活动在此举行。'},
+  R:{name:'法国文化研究中心', fr:'Centre Étiemble', lat:39.99372, lon:116.30038, letter:'R',
+     desc:'1991 年由孟华教授创建，初名“中法文化关系研究中心”，后定名“法国文化研究中心”，法文名 Centre Étiemble，挂靠外国语学院，现任主任段映虹。中心以法国文学、思想与中法文化关系为轴，长期做翻译、出版和资料建设：主持“法兰西思想文化丛书”（1997 年起，27 种，2017 年重启）、“法国二十世纪思想家评传译丛”“埃德加·莫兰著作译丛”等；2010 年向北大图书馆捐赠法国研究图书 2600 余册，并收藏艾田蒲相关档案。讲座、研讨多在民主楼、外文楼一带举行。它不同于法国驻华使馆的北京法国文化中心，是北大校内的学术机构。'}
+};
+const LAYERS = [
+  {id:'garden', start:1700, end:1919, label:'燕园园林', range:'1919—1700', type:'基底', color:'#5E7D5A',
+   sites:[], radius:0, fill:.10, dash:'2 8'},
+  {id:'law1919', start:1919, end:1926, label:'法文科', range:'1926—1919', type:'事件', color:'#4E708C',
+   sites:['A'], radius:42, fill:.04, dash:'3 6'},
+  {id:'buildings', start:1926, end:1950, label:'燕园建筑群', range:'1950—1926', type:'建筑', color:'#C89A76',
+   sites:['A','C','D'], radius:54, fill:.03},
+  {id:'merger', start:1950, end:1982, label:'中法大学并入', range:'1982—1950', type:'事件', color:'#B76A52',
+   sites:['A','C'], radius:66, fill:.04, dash:'3 6'},
+  {id:'statue', start:1982, end:1993, label:'蔡元培像', range:'1993—1982', type:'物', color:'#B7894A',
+   sites:['M'], radius:78, fill:.04},
+  {id:'sackler', start:1993, end:2005, label:'赛克勒博物馆', range:'2005—1993', type:'建筑', color:'#7F97A0',
+   sites:['C'], radius:90, fill:.03},
+  {id:'events', start:2005, end:2024, label:'文化交流层', range:'2024—2005', type:'事件', color:'#A43E30',
+   sites:['L','C','H','A'], radius:102, fill:.035, dash:'3 6'},
+  {id:'current', start:2024, end:2026, label:'地表活动', range:'2026—2024', type:'活动', color:'#2B4D6C',
+   sites:['A','D','J'], radius:114, fill:.03}
+];
+const CULTURE = [
+  {site:'A', first:1920, title:'法语戏剧课程', offset:[0.00028,-0.00035], items:[
+    {year:1920, label:'法语戏剧课程', detail:'1920 年代，宋春舫在北大法文系开设戏剧课程，编戏剧门研究书目，并组织学生排演法语剧目。'},
+    {year:2018, label:'法语文化日', detail:'2018 年“同文之后：法国文化在中国——法语文化日”，包含与龚古尔奖得主 Leïla Slimani 的对话。'},
+    {year:2024, label:'纪德文集发布', detail:'2024 年《纪德文集》新书发布会暨赠书仪式在外文楼举行。'}
+  ]},
+  {site:'F', first:1990, title:'法语角', offset:[0.00022,-0.00024], items:[
+    {year:1990, label:'法语角', detail:'北大法语角由 90 级法语专业学生创立，最初在图书馆门前草坪；后迁至外文楼、静园草坪、静园一号院。'}
+  ]},
+  {site:'L', first:2005, title:'首届法国文化节', items:[
+    {year:2005, label:'首届法国文化节', detail:'2005 年 5 月，首届欧莱雅-北京大学法国文化节在图书馆南配殿开幕。'}
+  ]},
+  {site:'C', first:2018, title:'中法大学与北大展', items:[
+    {year:2018, label:'中法大学与北大展', detail:'2018 年北大 120 周年；赛克勒博物馆举办“中法大学与北大”展。'}
+  ]},
+  {site:'H', first:2024, title:'歌剧 / 法语戏剧', items:[
+    {year:2024, label:'歌剧《卡门》', detail:'2024 年中法建交 60 周年；中央歌剧院法语版《卡门》在百周年讲堂上演，4000 名师生观演。'},
+    {year:2026, label:'法语戏剧影像《伪君子》', detail:'2026 年 4 月，法兰西喜剧院《伪君子》在讲堂李莹厅放映，法语系罗湉老师导赏。'}
+  ]},
+  {site:'N', first:2026, title:'法语音乐剧', items:[
+    {year:2026, label:'《星幻》Starmania', detail:'2026 年 5 月，北大法语音乐剧《星幻》在新太阳李莹厅终演。'},
+    {year:2026, label:'《摇滚莫扎特》', detail:'2026 年北大音乐剧社上演法语音乐剧《摇滚莫扎特》。'}
+  ]}
+];
+const ACTIVITIES = [
+  {id:'amb2023', year:2023, site:'D', type:'amb', tag:'大使进校园', title:'罗梁 / Laurent Bili',
+   detail:'2023 年 2 月，法国驻华大使罗梁访问北大；在临湖轩会谈，在燕京学堂演讲“人文交流：中法合作驱动力”。'},
+  {id:'lit2026a', year:2026, site:'A', type:'lit', tag:'文学大家进校园', title:'勒克莱齐奥 / Le Clézio',
+   detail:'2026 年 11 月 18 日，诺贝尔文学奖得主勒克莱齐奥在外文楼与法语系师生座谈。'},
+  {id:'lit2026b', year:2026, site:'J', type:'lit', tag:'文学大家进校园', title:'苏菲·玛索 / Sophie Marceau',
+   detail:'2026 年 3 月 26 日，苏菲·玛索携《暗河》在燕京学堂报告厅谈“镜头内外，纸页之间”。'},
+  {id:'diplo2026', year:2026, site:'S', type:'diplo', tag:'双边外交', title:'突尼斯 × 法国驻华大使',
+   detail:'2026 年 11 月 27 日，突尼斯驻华大使与法国驻华大使到访北京大学，在外院新楼围绕法语圈、学术合作与中突/中法关系交流。'}
+];
+const RELATED = [
+  {year:2026, site:'A', date:'2026.10', title:'突尼斯驻华大使 @ 北大',
+   detail:'2026 年 10 月，突尼斯驻华大使 Adel Larbi 出席北大阿拉伯语系成立 80 周年、马坚教授诞辰 120 周年活动，并与北大负责人会谈学术合作。'},
+  {year:2026, site:'J', date:'2026.11', title:'北京论坛 · 拉法兰 @ 燕京学堂',
+   detail:'2026 年 11 月 6—8 日，第 23 届北京论坛在北大举行；法国前总理、燕京学堂徐淑希讲席教授让-皮埃尔·拉法兰出席并谈中法合作。'}
+];
+const bounds=[[39.98343393295322,116.29302978515625],[40.00657966783862,116.32598876953125]];
+const map=L.map('map',{zoomControl:true,minZoom:15,maxZoom:19,maxBounds:bounds,zoomSnap:0.25}).setView([39.9913,116.3022],16.25);
+L.imageOverlay('campus_map.png',bounds,{className:'osmBase',opacity:1}).addTo(map);
+L.rectangle(bounds,{fillColor:'#F3ECDD',fillOpacity:0.12,stroke:false,interactive:false}).addTo(map);
+L.control.attribution({prefix:false}).addAttribution('© OpenStreetMap contributors').addTo(map);
+
+const siteMarkers={};
+Object.entries(SITES).forEach(([k,s])=>{
+  const icon=L.divIcon({className:'',html:`<div class="sitePin">${s.letter}</div>`,iconSize:[22,22],iconAnchor:[11,11]});
+  const m=L.marker([s.lat,s.lon],{icon,keyboard:false}).addTo(map);
+  m.bindPopup(`<div class="popup-k">SITE ${s.letter}</div><div class="popup-t">${s.name}</div><div class="popup-fr">${s.fr}</div><div class="popup-d">${s.desc}</div>`);
+  m.bindTooltip(s.name,{direction:'top',offset:[0,-11],opacity:.9});
+  siteMarkers[k]=m;
+});
+
+const layerGroups={};
+const eventMarkers=[];
+const activityMarkers=[];
+LAYERS.forEach((l,idx)=>{
+  const g=L.layerGroup();
+  if(l.id==='garden'){
+    L.rectangle([[39.9853,116.2965],[40.0018,116.3115]],{color:l.color,weight:1.2,
+      dashArray:l.dash,fillColor:l.color,fillOpacity:l.fill,interactive:false}).addTo(g);
+  }else{
+    l.sites.forEach((site,si)=>{
+      const s=SITES[site];
+      const rad=l.radius+si*0;
+      L.circle([s.lat,s.lon],{radius:rad,color:l.color,weight:l.type==='事件'?1.2:1.7,
+        dashArray:l.dash||null,fillColor:l.color,fillOpacity:l.fill,interactive:false}).addTo(g);
+    });
+  }
+  layerGroups[l.id]=g;
+});
+CULTURE.forEach(c=>{
+  const s=SITES[c.site];
+  const lat=s.lat+(c.offset?c.offset[0]:0), lon=s.lon+(c.offset?c.offset[1]:0);
+  const icon=L.divIcon({className:'eventPin',html:`<span>${c.first}</span>`,iconSize:[48,18],iconAnchor:[24,9]});
+  const m=L.marker([lat,lon],{icon,keyboard:false,zIndexOffset:200});
+  const body=c.items.map(it=>`<div class="popup-d" style="margin-top:6px"><b>${it.year}</b> · ${it.label}<br>${it.detail}</div>`).join('');
+  m.bindPopup(`<div class="popup-k">CULTURE / 法国文化</div><div class="popup-t">${c.title}</div>${body}`);
+  m._year=c.first; m._culture=c; eventMarkers.push(m);
+});
+ACTIVITIES.forEach(a=>{
+  const s=SITES[a.site];
+  const lat=s.lat+(a.offset?a.offset[0]:0), lon=s.lon+(a.offset?a.offset[1]:0);
+  const ch=a.type==='amb'?'使':(a.type==='lit'?'文':'双');
+  const icon=L.divIcon({className:'',html:`<div class="activityPin ${a.type}">${ch}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
+  const m=L.marker([lat,lon],{icon,keyboard:false,zIndexOffset:500});
+  m.bindPopup(`<div class="popup-k">${a.tag}</div><div class="popup-t">${a.title}</div><div class="popup-d">${a.detail}</div>`);
+  m._year=a.year; m._act=a; activityMarkers.push(m);
+});
+
+const stack=document.getElementById('stack');
+const ordered=[...LAYERS].reverse();
+ordered.forEach(l=>{
+  const row=document.createElement('div');
+  row.className='layerRow'; row.dataset.id=l.id; row.dataset.start=l.start;
+  row.style.setProperty('--c',l.color);
+  row.innerHTML=`<div class="swatch" style="background:${l.color}"></div>
+    <div class="body">
+      <div class="r1"><span class="date">${l.range.split('—')[0]}</span><span class="sites">${l.sites.join(' · ')}</span></div>
+      <div class="name">${l.label}</div>
+      <div class="meta">${l.type} · ${l.range}</div>
+    </div>`;
+  row.addEventListener('click',()=>{
+    if(!l.sites.length){map.flyTo([39.9913,116.3022],16.25,{duration:.8});return;}
+    const pts=l.sites.map(k=>[SITES[k].lat,SITES[k].lon]);
+    if(pts.length===1){map.flyTo(pts[0],18,{duration:.8}); siteMarkers[l.sites[0]].openPopup();}
+    else{map.fitBounds(L.latLngBounds(pts).pad(.35),{maxZoom:18,duration:.8});}
+  });
+  stack.appendChild(row);
+});
+
+const relatedBox=document.getElementById('related');
+RELATED.forEach(r=>{
+  const row=document.createElement('div');
+  row.className='relRow';
+  row.innerHTML=`<span>${r.date}</span>${r.title}`;
+  row.addEventListener('click',()=>{
+    if(current<r.year) update(r.year);
+    const s=SITES[r.site];
+    map.flyTo([s.lat,s.lon],17.5,{duration:.8});
+    setTimeout(()=>{
+      L.popup({maxWidth:320}).setLatLng([s.lat,s.lon])
+        .setContent(`<div class="popup-k">RELATED / 同类活动</div><div class="popup-t">${r.title}</div><div class="popup-d">${r.detail}</div>`)
+        .openOn(map);
+    },700);
+  });
+  relatedBox.appendChild(row);
+});
+
+const cultureList=document.getElementById('cultureList');
+const cultureItems=[];
+CULTURE.forEach(c=>c.items.forEach(it=>cultureItems.push({...it,site:c.site})));
+cultureItems.sort((a,b)=>a.year-b.year);
+cultureItems.forEach(it=>{
+  const row=document.createElement('div');
+  row.className='cultureItem';
+  row.innerHTML=`<b>${it.year}</b>${it.label}<em>@ ${SITES[it.site].name}</em>`;
+  row.addEventListener('click',()=>{
+    document.getElementById('cultureModal').classList.remove('open');
+    if(current<it.year) update(it.year);
+    const s=SITES[it.site];
+    map.flyTo([s.lat,s.lon],17.5,{duration:.8});
+    const m=eventMarkers.find(x=>x._culture && x._culture.site===it.site);
+    setTimeout(()=>{if(m)m.openPopup();},700);
+  });
+  cultureList.appendChild(row);
+});
+
+const slider=document.getElementById('slider');
+const yearLabel=document.getElementById('yearLabel');
+const status=document.getElementById('status');
+const chipAmb=document.getElementById('chipAmb');
+const chipLit=document.getElementById('chipLit');
+const chipDiplo=document.getElementById('chipDiplo');
+const mapLayerTitle=document.getElementById('mapLayerTitle');
+let current=2026, playing=false, timer=null, currentLayerGroup=null;
+
+function update(year){
+  current=year;
+  slider.value=year;
+  yearLabel.textContent=year;
+  let active=[];
+  LAYERS.forEach(l=>{ if(year>=l.start) active.push(l.label); });
+  // map = current slice; the aside = accumulated core
+  if(currentLayerGroup && map.hasLayer(currentLayerGroup)) map.removeLayer(currentLayerGroup);
+  const topLayer=LAYERS.filter(l=>year>=l.start).slice(-1)[0];
+  if(topLayer){ currentLayerGroup=layerGroups[topLayer.id]; currentLayerGroup.addTo(map); }
+  document.querySelectorAll('.layerRow').forEach(row=>{
+    row.classList.toggle('active',year>=+row.dataset.start);
+  });
+  eventMarkers.forEach(m=>{ if(year>=m._year){if(!map.hasLayer(m))m.addTo(map);} else if(map.hasLayer(m))map.removeLayer(m); });
+  activityMarkers.forEach(m=>{ if(year>=m._year){if(!map.hasLayer(m))m.addTo(map);} else if(map.hasLayer(m))map.removeLayer(m); });
+  const ambOn=year>=2023, litOn=year>=2026, diploOn=year>=2026;
+  chipAmb.classList.toggle('on',ambOn);
+  chipLit.classList.toggle('on',litOn);
+  chipDiplo.classList.toggle('on',diploOn);
+  const top=LAYERS.filter(l=>year>=l.start).slice(-1)[0];
+  mapLayerTitle.textContent = top ? `${top.label} · ${year}` : '燕园园林 · 1700';
+  status.textContent = active.length? `${active.length} 层已叠加 · ${year}` : '仅底图';
+}
+chipAmb.addEventListener('click',()=>{ if(current<2023){update(2023);} map.flyTo([SITES.D.lat,SITES.D.lon],18,{duration:.8}); setTimeout(()=>activityMarkers.find(m=>m._act.id==='amb2023').openPopup(),700); });
+chipLit.addEventListener('click',()=>{ if(current<2026){update(2026);} const b=L.latLngBounds([[SITES.A.lat,SITES.A.lon],[SITES.J.lat,SITES.J.lon]]); map.fitBounds(b.pad(.5),{maxZoom:18,duration:.8}); });
+chipDiplo.addEventListener('click',()=>{ if(current<2026){update(2026);} map.flyTo([SITES.S.lat,SITES.S.lon],17.5,{duration:.8}); setTimeout(()=>activityMarkers.find(m=>m._act.id==='diplo2026').openPopup(),700); });
+document.getElementById('aboutBtn').addEventListener('click',()=>document.getElementById('aboutModal').classList.add('open'));
+document.getElementById('closeAbout').addEventListener('click',()=>document.getElementById('aboutModal').classList.remove('open'));
+document.getElementById('aboutModal').addEventListener('click',e=>{if(e.target.id==='aboutModal')e.target.classList.remove('open');});
+document.getElementById('cultureBtn').addEventListener('click',()=>document.getElementById('cultureModal').classList.add('open'));
+document.getElementById('closeCulture').addEventListener('click',()=>document.getElementById('cultureModal').classList.remove('open'));
+document.getElementById('cultureModal').addEventListener('click',e=>{if(e.target.id==='cultureModal')e.target.classList.remove('open');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'));});
+document.getElementById('play').addEventListener('click',()=>{
+  if(playing){clearInterval(timer);playing=false;document.getElementById('play').textContent='▶';return;}
+  if(current>=2026){update(1700);}
+  playing=true;document.getElementById('play').textContent='❚❚';
+  timer=setInterval(()=>{ if(current>=2026){clearInterval(timer);playing=false;document.getElementById('play').textContent='▶';return;} update(current+2); },28);
+});
+document.getElementById('reset').addEventListener('click',()=>{if(playing){clearInterval(timer);playing=false;document.getElementById('play').textContent='▶';} update(1700); map.flyTo([39.9913,116.3022],16.25,{duration:.8});});
+slider.addEventListener('input',e=>{if(playing){clearInterval(timer);playing=false;document.getElementById('play').textContent='▶';} update(+e.target.value);});
+
+// ticks
+const ticks=document.getElementById('ticks');
+const tickYears=[1700,1919,1926,1950,1982,1993,2005,2018,2023,2024,2026];
+tickYears.forEach(y=>{
+  const el=document.createElement('div');
+  el.className='tick'+( [1919,1926,1950,1982,1993,2005,2018,2023,2024].includes(y)?' event':'');
+  el.style.left=((y-1700)/(2026-1700)*100)+'%';
+  const show=[1700,1919,1950,1993,2026].includes(y);
+  el.innerHTML=`<i></i>${show?`<b>${y}</b>`:''}`;
+  el.title=String(y); ticks.appendChild(el);
+});
+const params=new URLSearchParams(location.search);
+let initial=parseInt(params.get('year')||'2026',10);
+if(isNaN(initial)||initial<1700||initial>2026) initial=2026;
+update(initial);
+if(params.get('about')==='1') document.getElementById('aboutModal').classList.add('open');
+if(params.get('culture')==='1') document.getElementById('cultureModal').classList.add('open');
+</script>
+</body>
+</html>
